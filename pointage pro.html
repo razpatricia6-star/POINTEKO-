@@ -1,0 +1,593 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Système de Pointage</title>
+<link href="https://fonts.googleapis.com/css2?family=Syne:wght@400;600;700;800&family=Space+Mono:wght@400;700&display=swap" rel="stylesheet">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf-autotable/3.5.31/jspdf.plugin.autotable.min.js"></script>
+<style>
+  :root {
+    --bg: #0d1117;
+    --surface: #161b22;
+    --surface2: #21262d;
+    --border: #30363d;
+    --accent: #f0883e;
+    --accent2: #58a6ff;
+    --danger: #f85149;
+    --success: #3fb950;
+    --warn: #d29922;
+    --absent: #a855f7;
+    --text: #e6edf3;
+    --text2: #8b949e;
+    --radius: 10px;
+  }
+  * { margin:0; padding:0; box-sizing:border-box; }
+  body { background:var(--bg); color:var(--text); font-family:'Syne',sans-serif; min-height:100vh; }
+  header {
+    background: linear-gradient(135deg, #1a1f2e 0%, #0d1117 100%);
+    border-bottom: 1px solid var(--border);
+    padding: 16px 32px;
+    display: flex; align-items: center; gap: 16px;
+    position: sticky; top:0; z-index:100;
+  }
+  .logo { font-size:22px; font-weight:800; letter-spacing:-0.5px; }
+  .logo span { color:var(--accent); }
+  .clock { margin-left:auto; font-family:'Space Mono',monospace; font-size:14px; color:var(--accent2); }
+  .tabs { display:flex; gap:4px; padding: 20px 32px 0; border-bottom: 1px solid var(--border); flex-wrap:wrap; }
+  .tab {
+    padding:10px 20px; border:none; background:none; color:var(--text2);
+    font-family:'Syne',sans-serif; font-size:14px; font-weight:600;
+    cursor:pointer; border-bottom:2px solid transparent; transition:all .2s; border-radius:6px 6px 0 0;
+  }
+  .tab:hover { color:var(--text); background:var(--surface2); }
+  .tab.active { color:var(--accent); border-bottom-color:var(--accent); background:var(--surface); }
+  .page { display:none; padding:28px 32px; }
+  .page.active { display:block; }
+  h2 { font-size:20px; font-weight:800; margin-bottom:20px; display:flex; align-items:center; gap:10px; }
+  h2 .badge { font-size:11px; background:var(--accent); color:#000; padding:3px 8px; border-radius:20px; font-weight:700; }
+  .form-grid { display:grid; grid-template-columns: repeat(auto-fill, minmax(220px,1fr)); gap:14px; margin-bottom:20px; }
+  .form-group { display:flex; flex-direction:column; gap:6px; }
+  label { font-size:12px; font-weight:700; color:var(--text2); text-transform:uppercase; letter-spacing:.5px; }
+  input, select {
+    background:var(--surface2); border:1px solid var(--border); border-radius:var(--radius);
+    color:var(--text); padding:10px 14px; font-family:'Syne',sans-serif; font-size:14px;
+    transition: border-color .2s;
+  }
+  input:focus, select:focus { outline:none; border-color:var(--accent2); }
+  .btn {
+    padding:10px 22px; border:none; border-radius:var(--radius); font-family:'Syne',sans-serif;
+    font-size:14px; font-weight:700; cursor:pointer; transition:all .15s; display:inline-flex; align-items:center; gap:8px;
+  }
+  .btn-primary { background:var(--accent); color:#000; }
+  .btn-primary:hover { background:#d4742e; }
+  .btn-secondary { background:var(--surface2); color:var(--text); border:1px solid var(--border); }
+  .btn-secondary:hover { border-color:var(--accent2); color:var(--accent2); }
+  .btn-danger { background:var(--danger); color:#fff; }
+  .btn-danger:hover { background:#c43d38; }
+  .btn-success { background:var(--success); color:#000; }
+  .btn-success:hover { background:#2e9c40; }
+  .btn-absent { background:var(--absent); color:#fff; }
+  .btn-absent:hover { background:#9333ea; }
+  .btn-sm { padding:6px 14px; font-size:12px; }
+  .card { background:var(--surface); border:1px solid var(--border); border-radius:14px; padding:20px; margin-bottom:16px; }
+  .table-wrap { overflow-x:auto; }
+  table { width:100%; border-collapse:collapse; font-size:14px; }
+  th {
+    background:var(--surface2); color:var(--text2); font-size:11px; text-transform:uppercase;
+    letter-spacing:.5px; padding:10px 14px; text-align:left; border-bottom:1px solid var(--border);
+  }
+  td { padding:11px 14px; border-bottom:1px solid var(--border); }
+  tr:last-child td { border-bottom:none; }
+  tr:hover td { background:rgba(255,255,255,.02); }
+  tr.row-absent td { background:rgba(168,85,247,.05); }
+  .chip { display:inline-block; padding:3px 10px; border-radius:20px; font-size:12px; font-weight:700; }
+  .chip-ok     { background:rgba(63,185,80,.15);  color:var(--success); }
+  .chip-late   { background:rgba(248,81,73,.15);  color:var(--danger);  }
+  .chip-warn   { background:rgba(210,153,34,.15); color:var(--warn);    }
+  .chip-absent { background:rgba(168,85,247,.18); color:var(--absent);  }
+  .stats-row { display:grid; grid-template-columns:repeat(auto-fill,minmax(160px,1fr)); gap:14px; margin-bottom:24px; }
+  .stat-card { background:var(--surface); border:1px solid var(--border); border-radius:14px; padding:18px 20px; }
+  .stat-label { font-size:11px; color:var(--text2); text-transform:uppercase; letter-spacing:.5px; margin-bottom:8px; }
+  .stat-value { font-size:28px; font-weight:800; font-family:'Space Mono',monospace; }
+  .stat-value.orange { color:var(--accent); }
+  .stat-value.blue   { color:var(--accent2); }
+  .stat-value.red    { color:var(--danger);  }
+  .stat-value.green  { color:var(--success); }
+  .stat-value.purple { color:var(--absent);  }
+  .filter-row { display:flex; gap:12px; align-items:flex-end; flex-wrap:wrap; margin-bottom:20px; }
+  .absent-panel {
+    background: linear-gradient(135deg, rgba(168,85,247,.08), rgba(168,85,247,.03));
+    border: 1px solid rgba(168,85,247,.3);
+    border-radius:14px; padding:20px; margin-bottom:16px;
+  }
+  .absent-panel h3 { color:var(--absent); font-size:15px; margin-bottom:14px; display:flex; align-items:center; gap:8px; }
+  #toast {
+    position:fixed; bottom:24px; right:24px; background:var(--surface2); border:1px solid var(--border);
+    color:var(--text); padding:12px 20px; border-radius:var(--radius); font-size:14px;
+    transform:translateY(80px); opacity:0; transition:all .3s; z-index:999; max-width:320px;
+  }
+  #toast.show { transform:translateY(0); opacity:1; }
+</style>
+</head>
+<body>
+
+<header>
+  <div class="logo">POINT<span>AGE</span></div>
+  <div style="margin-left:16px;color:var(--text2);font-size:13px;">Gestion des présences</div>
+  <div class="clock" id="clock">--:--:--</div>
+</header>
+
+<div class="tabs">
+  <button class="tab active" onclick="showTab('personnel',this)">👤 Personnel</button>
+  <button class="tab" onclick="showTab('pointage',this)">🕐 Pointage</button>
+  <button class="tab" onclick="showTab('rapport-jour',this)">📋 Rapport Journalier</button>
+  <button class="tab" onclick="showTab('rapport-semaine',this)">📊 Rapport Hebdomadaire</button>
+</div>
+
+<!-- PERSONNEL -->
+<div class="page active" id="page-personnel">
+  <h2>Gestion du Personnel <span class="badge" id="nb-personnel">0</span></h2>
+  <div class="card">
+    <div class="form-grid">
+      <div class="form-group"><label>Nom complet</label><input type="text" id="inp-nom" placeholder="Ex: RAKOTO Jean"></div>
+      <div class="form-group"><label>Poste</label><input type="text" id="inp-poste" placeholder="Ex: Comptable"></div>
+      <div class="form-group" style="justify-content:flex-end;"><button class="btn btn-primary" onclick="ajouterPersonnel()">➕ Ajouter</button></div>
+    </div>
+  </div>
+  <div class="card table-wrap">
+    <table><thead><tr><th>#</th><th>Nom complet</th><th>Poste</th><th>Action</th></tr></thead>
+    <tbody id="tbody-personnel"><tr><td colspan="4" style="color:var(--text2);text-align:center;padding:24px;">Aucun personnel enregistré</td></tr></tbody></table>
+  </div>
+</div>
+
+<!-- POINTAGE -->
+<div class="page" id="page-pointage">
+  <h2>Enregistrement du Pointage</h2>
+  <div class="card">
+    <div style="font-size:13px;font-weight:700;color:var(--accent2);margin-bottom:14px;">✅ Enregistrer une présence</div>
+    <div class="form-grid">
+      <div class="form-group"><label>Date</label><input type="date" id="inp-date"></div>
+      <div class="form-group"><label>Personnel</label><select id="inp-employ"><option value="">-- Choisir --</option></select></div>
+      <div class="form-group"><label>Heure d'entrée</label><input type="time" id="inp-entree" value="08:15"></div>
+      <div class="form-group"><label>Heure de sortie</label><input type="time" id="inp-sortie"></div>
+      <div class="form-group" style="justify-content:flex-end;"><button class="btn btn-primary" onclick="enregistrerPointage()">✅ Enregistrer</button></div>
+    </div>
+  </div>
+
+  <div class="absent-panel">
+    <h3>🚫 Marquer comme Absent</h3>
+    <div class="form-grid">
+      <div class="form-group"><label>Date</label><input type="date" id="abs-date"></div>
+      <div class="form-group"><label>Personnel absent</label><select id="abs-employ"><option value="">-- Choisir --</option></select></div>
+      <div class="form-group"><label>Motif (facultatif)</label><input type="text" id="abs-motif" placeholder="Ex: Maladie, Congé..."></div>
+      <div class="form-group" style="justify-content:flex-end;"><button class="btn btn-absent" onclick="marquerAbsent()">🚫 Marquer Absent</button></div>
+    </div>
+    <div style="font-size:12px;color:var(--text2);margin-top:2px;">💡 Afaka marquer absent olona maro — tsindrio ny bouton fotsiny isan'olona</div>
+  </div>
+
+  <div class="card table-wrap">
+    <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:14px;flex-wrap:wrap;gap:10px;">
+      <strong style="font-size:15px;">Pointages &amp; Absences</strong>
+      <input type="date" id="filtre-date-pointage" style="padding:8px 12px;font-size:13px;" onchange="afficherPointagesDuJour()">
+    </div>
+    <table>
+      <thead><tr><th>Nom</th><th>Poste</th><th>Statut</th><th>Entrée</th><th>Sortie</th><th>Retard</th><th>Motif absence</th><th>Action</th></tr></thead>
+      <tbody id="tbody-pointage"></tbody>
+    </table>
+  </div>
+</div>
+
+<!-- RAPPORT JOURNALIER -->
+<div class="page" id="page-rapport-jour">
+  <h2>Rapport Journalier</h2>
+  <div class="filter-row">
+    <div class="form-group"><label>Date</label><input type="date" id="rj-date"></div>
+    <button class="btn btn-secondary" onclick="genererRapportJour()">🔍 Générer</button>
+    <button class="btn btn-success" onclick="exportPDFJour()">⬇ Exporter PDF</button>
+  </div>
+  <div id="rapport-jour-content" style="display:none;">
+    <div class="stats-row" id="rj-stats"></div>
+    <div class="card table-wrap">
+      <table><thead><tr><th>Nom</th><th>Poste</th><th>Statut</th><th>Entrée</th><th>Sortie</th><th>Retard (min)</th><th>Motif</th></tr></thead>
+      <tbody id="rj-tbody"></tbody></table>
+    </div>
+  </div>
+</div>
+
+<!-- RAPPORT HEBDOMADAIRE -->
+<div class="page" id="page-rapport-semaine">
+  <h2>Rapport Hebdomadaire</h2>
+  <div class="filter-row">
+    <div class="form-group"><label>Du (lundi)</label><input type="date" id="rs-debut"></div>
+    <div class="form-group"><label>Au (dimanche)</label><input type="date" id="rs-fin"></div>
+    <button class="btn btn-secondary" onclick="genererRapportSemaine()">🔍 Générer</button>
+    <button class="btn btn-success" onclick="exportPDFSemaine()">⬇ Exporter PDF</button>
+  </div>
+  <div id="rapport-semaine-content" style="display:none;">
+    <div class="stats-row" id="rs-stats"></div>
+    <div class="card table-wrap">
+      <table id="rs-table">
+        <thead><tr><th>Nom</th><th>Poste</th><th>Lun</th><th>Mar</th><th>Mer</th><th>Jeu</th><th>Ven</th><th>Sam</th><th>Dim</th><th>Retard total</th><th>Absences</th></tr></thead>
+        <tbody id="rs-tbody"></tbody>
+      </table>
+    </div>
+  </div>
+</div>
+
+<div id="toast"></div>
+
+<script>
+let personnel = JSON.parse(localStorage.getItem('personnel') || '[]');
+let pointages  = JSON.parse(localStorage.getItem('pointages')  || '[]');
+const HEURE_NORMALE = '08:15';
+
+function save() {
+  localStorage.setItem('personnel', JSON.stringify(personnel));
+  localStorage.setItem('pointages',  JSON.stringify(pointages));
+}
+
+function showToast(msg, type='ok') {
+  const t = document.getElementById('toast');
+  t.textContent = msg;
+  t.style.borderColor = type==='abs' ? 'var(--absent)' : type==='err' ? 'var(--danger)' : 'var(--success)';
+  t.classList.add('show');
+  setTimeout(()=>t.classList.remove('show'), 2800);
+}
+
+function updateClock() {
+  const n = new Date();
+  document.getElementById('clock').textContent = n.toLocaleTimeString('fr-FR',{hour:'2-digit',minute:'2-digit',second:'2-digit'});
+}
+setInterval(updateClock,1000); updateClock();
+
+function showTab(id, btn) {
+  document.querySelectorAll('.page').forEach(p=>p.classList.remove('active'));
+  document.querySelectorAll('.tab').forEach(t=>t.classList.remove('active'));
+  document.getElementById('page-'+id).classList.add('active');
+  btn.classList.add('active');
+  if(id==='pointage')        { initPointage(); afficherPointagesDuJour(); }
+  if(id==='rapport-jour')    { document.getElementById('rj-date').value = today(); }
+  if(id==='rapport-semaine') { initSemaine(); }
+}
+
+function today() { return new Date().toISOString().slice(0,10); }
+
+// PERSONNEL
+function ajouterPersonnel() {
+  const nom=document.getElementById('inp-nom').value.trim();
+  const poste=document.getElementById('inp-poste').value.trim();
+  if(!nom||!poste){showToast('Remplissez nom et poste.','err');return;}
+  personnel.push({id:Date.now(),nom,poste});
+  save();
+  document.getElementById('inp-nom').value='';
+  document.getElementById('inp-poste').value='';
+  renderPersonnel();
+  showToast('Personnel ajouté : '+nom);
+}
+
+function supprimerPersonnel(id) {
+  if(!confirm('Supprimer ce personnel ?')) return;
+  personnel=personnel.filter(p=>p.id!==id);
+  save(); renderPersonnel();
+  showToast('Supprimé.','err');
+}
+
+function renderPersonnel() {
+  document.getElementById('nb-personnel').textContent=personnel.length;
+  const tbody=document.getElementById('tbody-personnel');
+  if(!personnel.length){
+    tbody.innerHTML='<tr><td colspan="4" style="color:var(--text2);text-align:center;padding:24px;">Aucun personnel enregistré</td></tr>';
+    return;
+  }
+  tbody.innerHTML=personnel.map((p,i)=>`
+    <tr>
+      <td style="color:var(--text2)">${i+1}</td>
+      <td><strong>${p.nom}</strong></td>
+      <td><span class="chip chip-ok">${p.poste}</span></td>
+      <td><button class="btn btn-danger btn-sm" onclick="supprimerPersonnel(${p.id})">🗑 Supprimer</button></td>
+    </tr>`).join('');
+}
+
+// POINTAGE
+function initPointage() {
+  const opts='<option value="">-- Choisir --</option>'+personnel.map(p=>`<option value="${p.id}">${p.nom} — ${p.poste}</option>`).join('');
+  document.getElementById('inp-employ').innerHTML=opts;
+  document.getElementById('abs-employ').innerHTML=opts;
+  document.getElementById('inp-date').value=today();
+  document.getElementById('abs-date').value=today();
+  document.getElementById('filtre-date-pointage').value=today();
+}
+
+function calcRetard(entree) {
+  const [h,m]=entree.split(':').map(Number);
+  const [hN,mN]=HEURE_NORMALE.split(':').map(Number);
+  return (h*60+m)-(hN*60+mN);
+}
+
+function enregistrerPointage() {
+  const date=document.getElementById('inp-date').value;
+  const empId=parseInt(document.getElementById('inp-employ').value);
+  const entree=document.getElementById('inp-entree').value;
+  const sortie=document.getElementById('inp-sortie').value;
+  if(!date||!empId||!entree){showToast('Date, personnel et entrée requis.','err');return;}
+  const emp=personnel.find(p=>p.id===empId);
+  if(!emp){showToast('Personnel introuvable.','err');return;}
+  const exists=pointages.find(p=>p.date===date&&p.empId===empId);
+  if(exists){
+    exists.type='present';exists.entree=entree;exists.sortie=sortie;exists.retard=calcRetard(entree);exists.motif='';
+  } else {
+    pointages.push({id:Date.now(),date,empId,nom:emp.nom,poste:emp.poste,type:'present',entree,sortie,retard:calcRetard(entree),motif:''});
+  }
+  save();
+  document.getElementById('inp-employ').value='';
+  document.getElementById('inp-entree').value='08:15';
+  document.getElementById('inp-sortie').value='';
+  afficherPointagesDuJour();
+  showToast('Présence enregistrée : '+emp.nom);
+}
+
+function marquerAbsent() {
+  const date=document.getElementById('abs-date').value;
+  const empId=parseInt(document.getElementById('abs-employ').value);
+  const motif=document.getElementById('abs-motif').value.trim();
+  if(!date||!empId){showToast('Date et personnel requis.','err');return;}
+  const emp=personnel.find(p=>p.id===empId);
+  if(!emp){showToast('Personnel introuvable.','err');return;}
+  const exists=pointages.find(p=>p.date===date&&p.empId===empId);
+  if(exists){
+    exists.type='absent';exists.entree='';exists.sortie='';exists.retard=0;exists.motif=motif;
+  } else {
+    pointages.push({id:Date.now(),date,empId,nom:emp.nom,poste:emp.poste,type:'absent',entree:'',sortie:'',retard:0,motif});
+  }
+  save();
+  document.getElementById('abs-employ').value='';
+  document.getElementById('abs-motif').value='';
+  afficherPointagesDuJour();
+  showToast('🚫 Absent enregistré : '+emp.nom,'abs');
+}
+
+function supprimerPointage(id) {
+  if(!confirm('Supprimer cet enregistrement ?')) return;
+  pointages=pointages.filter(p=>p.id!==id);
+  save(); afficherPointagesDuJour();
+}
+
+function afficherPointagesDuJour() {
+  const date=document.getElementById('filtre-date-pointage').value||today();
+  const list=pointages.filter(p=>p.date===date);
+  const tbody=document.getElementById('tbody-pointage');
+  if(!list.length){
+    tbody.innerHTML='<tr><td colspan="8" style="color:var(--text2);text-align:center;padding:20px;">Aucun enregistrement pour cette date</td></tr>';
+    return;
+  }
+  tbody.innerHTML=list.map(p=>{
+    if(p.type==='absent'){
+      return `<tr class="row-absent">
+        <td><strong>${p.nom}</strong></td><td>${p.poste}</td>
+        <td><span class="chip chip-absent">🚫 Absent</span></td>
+        <td style="color:var(--text2)">—</td><td style="color:var(--text2)">—</td>
+        <td style="color:var(--text2)">—</td>
+        <td style="color:var(--absent);font-size:13px">${p.motif||'—'}</td>
+        <td><button class="btn btn-danger btn-sm" onclick="supprimerPointage(${p.id})">🗑</button></td>
+      </tr>`;
+    }
+    const retStr=p.retard>0?`<span class="chip chip-late">+${p.retard} min</span>`:
+                  p.retard<0?`<span class="chip chip-warn">${p.retard} min</span>`:
+                  `<span class="chip chip-ok">À l'heure</span>`;
+    return `<tr>
+      <td><strong>${p.nom}</strong></td><td>${p.poste}</td>
+      <td><span class="chip chip-ok">✅ Présent</span></td>
+      <td style="font-family:'Space Mono',monospace">${p.entree}</td>
+      <td style="font-family:'Space Mono',monospace">${p.sortie||'—'}</td>
+      <td>${retStr}</td><td style="color:var(--text2)">—</td>
+      <td><button class="btn btn-danger btn-sm" onclick="supprimerPointage(${p.id})">🗑</button></td>
+    </tr>`;
+  }).join('');
+}
+
+// RAPPORT JOURNALIER
+function genererRapportJour() {
+  const date=document.getElementById('rj-date').value;
+  if(!date){showToast('Choisissez une date.','err');return;}
+  const list=pointages.filter(p=>p.date===date);
+  document.getElementById('rapport-jour-content').style.display='block';
+  const pres=list.filter(p=>p.type==='present');
+  const abs=list.filter(p=>p.type==='absent');
+  const rets=pres.filter(p=>p.retard>0);
+  const totRet=rets.reduce((s,p)=>s+p.retard,0);
+  document.getElementById('rj-stats').innerHTML=`
+    <div class="stat-card"><div class="stat-label">Présents</div><div class="stat-value green">${pres.length}</div></div>
+    <div class="stat-card"><div class="stat-label">Absents</div><div class="stat-value purple">${abs.length}</div></div>
+    <div class="stat-card"><div class="stat-label">En retard</div><div class="stat-value red">${rets.length}</div></div>
+    <div class="stat-card"><div class="stat-label">Total retard</div><div class="stat-value orange">${totRet} min</div></div>
+  `;
+  if(!list.length){
+    document.getElementById('rj-tbody').innerHTML='<tr><td colspan="7" style="color:var(--text2);text-align:center;padding:20px;">Aucun pointage</td></tr>';
+    return;
+  }
+  document.getElementById('rj-tbody').innerHTML=list.map(p=>{
+    if(p.type==='absent') return `<tr style="background:rgba(168,85,247,.05)">
+      <td><strong>${p.nom}</strong></td><td>${p.poste}</td>
+      <td><span class="chip chip-absent">🚫 Absent</span></td>
+      <td>—</td><td>—</td><td>—</td><td style="color:var(--absent)">${p.motif||'—'}</td>
+    </tr>`;
+    const chip=p.retard>0?`<span class="chip chip-late">⏰ En retard</span>`:`<span class="chip chip-ok">✅ À l'heure</span>`;
+    const retS=p.retard>0?`<span style="color:var(--danger);font-weight:700">+${p.retard}</span>`:
+               p.retard<0?`<span style="color:var(--warn)">${p.retard}</span>`:`<span style="color:var(--success)">0</span>`;
+    return `<tr><td><strong>${p.nom}</strong></td><td>${p.poste}</td><td>${chip}</td>
+      <td style="font-family:'Space Mono',monospace">${p.entree}</td>
+      <td style="font-family:'Space Mono',monospace">${p.sortie||'—'}</td>
+      <td>${retS}</td><td>—</td></tr>`;
+  }).join('');
+}
+
+// RAPPORT HEBDOMADAIRE
+function initSemaine() {
+  const now=new Date(); const day=now.getDay();
+  const diff=now.getDate()-day+(day===0?-6:1);
+  const lundi=new Date(new Date().setDate(diff));
+  const dim=new Date(lundi); dim.setDate(lundi.getDate()+6);
+  document.getElementById('rs-debut').value=lundi.toISOString().slice(0,10);
+  document.getElementById('rs-fin').value=dim.toISOString().slice(0,10);
+}
+
+function datesRange(debut,fin) {
+  const dates=[]; let cur=new Date(debut); const end=new Date(fin);
+  while(cur<=end){dates.push(cur.toISOString().slice(0,10));cur.setDate(cur.getDate()+1);}
+  return dates;
+}
+
+function genererRapportSemaine() {
+  const debut=document.getElementById('rs-debut').value;
+  const fin=document.getElementById('rs-fin').value;
+  if(!debut||!fin){showToast('Choisissez les dates.','err');return;}
+  const dates=datesRange(debut,fin);
+  document.getElementById('rapport-semaine-content').style.display='block';
+  const map={};
+  personnel.forEach(p=>{map[p.id]={nom:p.nom,poste:p.poste,jours:{},totalRetard:0,nbAbsent:0};});
+  pointages.filter(p=>p.date>=debut&&p.date<=fin).forEach(p=>{
+    if(!map[p.empId]) map[p.empId]={nom:p.nom,poste:p.poste,jours:{},totalRetard:0,nbAbsent:0};
+    map[p.empId].jours[p.date]={type:p.type,retard:p.retard,motif:p.motif};
+    if(p.type==='present'&&p.retard>0) map[p.empId].totalRetard+=p.retard;
+    if(p.type==='absent') map[p.empId].nbAbsent++;
+  });
+  const rows=Object.values(map);
+  const totRet=rows.reduce((s,r)=>s+r.totalRetard,0);
+  const totAbs=rows.reduce((s,r)=>s+r.nbAbsent,0);
+  const nbRet=rows.filter(r=>r.totalRetard>0).length;
+  document.getElementById('rs-stats').innerHTML=`
+    <div class="stat-card"><div class="stat-label">Employés</div><div class="stat-value blue">${rows.length}</div></div>
+    <div class="stat-card"><div class="stat-label">Total absences</div><div class="stat-value purple">${totAbs}</div></div>
+    <div class="stat-card"><div class="stat-label">Avec retard</div><div class="stat-value red">${nbRet}</div></div>
+    <div class="stat-card"><div class="stat-label">Cumul retard</div><div class="stat-value orange">${totRet} min</div></div>
+  `;
+  const tbody=document.getElementById('rs-tbody');
+  if(!rows.length){tbody.innerHTML='<tr><td colspan="11" style="color:var(--text2);text-align:center;padding:20px;">Aucun enregistrement</td></tr>';return;}
+  tbody.innerHTML=rows.map(r=>{
+    const cells=dates.map(d=>{
+      const j=r.jours[d];
+      if(!j) return `<td style="color:var(--text2);text-align:center">—</td>`;
+      if(j.type==='absent') return `<td style="color:var(--absent);text-align:center;font-weight:700" title="${j.motif||'Absent'}">🚫</td>`;
+      if(j.retard>0) return `<td style="color:var(--danger);font-family:'Space Mono',monospace;text-align:center;font-weight:700">+${j.retard}'</td>`;
+      if(j.retard<0) return `<td style="color:var(--warn);font-family:'Space Mono',monospace;text-align:center">${j.retard}'</td>`;
+      return `<td style="color:var(--success);text-align:center">✓</td>`;
+    }).join('');
+    const retTot=r.totalRetard>0?`<span style="color:var(--danger);font-weight:800;font-family:'Space Mono',monospace">+${r.totalRetard} min</span>`:`<span style="color:var(--success)">0 min</span>`;
+    const absTot=r.nbAbsent>0?`<span style="color:var(--absent);font-weight:800">${r.nbAbsent} jour${r.nbAbsent>1?'s':''}</span>`:`<span style="color:var(--text2)">0</span>`;
+    return `<tr><td><strong>${r.nom}</strong></td><td>${r.poste}</td>${cells}<td>${retTot}</td><td>${absTot}</td></tr>`;
+  }).join('');
+}
+
+// EXPORT PDF JOURNALIER
+function exportPDFJour() {
+  const date=document.getElementById('rj-date').value;
+  if(!date){showToast('Générez le rapport d\'abord.','err');return;}
+  const list=pointages.filter(p=>p.date===date);
+  const {jsPDF}=window.jspdf; const doc=new jsPDF();
+  doc.setFontSize(18);doc.setTextColor(240,136,62);
+  doc.text('RAPPORT JOURNALIER DE POINTAGE',14,20);
+  doc.setFontSize(11);doc.setTextColor(100);
+  doc.text('Date : '+formatDate(date),14,30);
+  doc.text('Heure normale d\'entrée : '+HEURE_NORMALE,14,37);
+  const pres=list.filter(p=>p.type==='present');
+  const abs=list.filter(p=>p.type==='absent');
+  const rets=pres.filter(p=>p.retard>0);
+  const totRet=rets.reduce((s,p)=>s+p.retard,0);
+  doc.setFontSize(10);doc.setTextColor(50);
+  doc.text(`Présents: ${pres.length}  |  Absents: ${abs.length}  |  En retard: ${rets.length}  |  Cumul retard: ${totRet} min`,14,47);
+  doc.autoTable({
+    startY:54,
+    head:[['Nom','Poste','Statut','Entrée','Sortie','Retard (min)','Motif']],
+    body:list.map(p=>[p.nom,p.poste,
+      p.type==='absent'?'ABSENT':(p.retard>0?'En retard':'À l\'heure'),
+      p.entree||'—',p.sortie||'—',
+      p.type==='absent'?'—':(p.retard>0?'+'+p.retard:(p.retard<0?p.retard:'0')),
+      p.motif||'—'
+    ]),
+    styles:{font:'helvetica',fontSize:10},
+    headStyles:{fillColor:[240,136,62],textColor:[0,0,0],fontStyle:'bold'},
+    alternateRowStyles:{fillColor:[245,245,245]},
+    didParseCell:(d)=>{
+      if(d.section==='body'&&d.column.index===2){
+        if(d.cell.raw==='ABSENT') d.cell.styles.textColor=[168,85,247];
+        else if(d.cell.raw==='En retard') d.cell.styles.textColor=[200,50,50];
+        else d.cell.styles.textColor=[30,150,60];
+      }
+    }
+  });
+  doc.setFontSize(8);doc.setTextColor(150);
+  doc.text('Généré le '+new Date().toLocaleString('fr-FR'),14,doc.internal.pageSize.height-10);
+  doc.save('rapport_journalier_'+date+'.pdf');
+  showToast('PDF exporté !');
+}
+
+// EXPORT PDF HEBDOMADAIRE
+function exportPDFSemaine() {
+  const debut=document.getElementById('rs-debut').value;
+  const fin=document.getElementById('rs-fin').value;
+  if(!debut||!fin){showToast('Générez le rapport d\'abord.','err');return;}
+  const dates=datesRange(debut,fin);
+  const jourLabels=dates.map(d=>{const js=['Dim','Lun','Mar','Mer','Jeu','Ven','Sam'];return js[new Date(d).getDay()]+' '+d.slice(8);});
+  const map={};
+  personnel.forEach(p=>{map[p.id]={nom:p.nom,poste:p.poste,jours:{},totalRetard:0,nbAbsent:0};});
+  pointages.filter(p=>p.date>=debut&&p.date<=fin).forEach(p=>{
+    if(!map[p.empId]) map[p.empId]={nom:p.nom,poste:p.poste,jours:{},totalRetard:0,nbAbsent:0};
+    map[p.empId].jours[p.date]={type:p.type,retard:p.retard};
+    if(p.type==='present'&&p.retard>0) map[p.empId].totalRetard+=p.retard;
+    if(p.type==='absent') map[p.empId].nbAbsent++;
+  });
+  const rows=Object.values(map);
+  const {jsPDF}=window.jspdf; const doc=new jsPDF({orientation:'landscape'});
+  doc.setFontSize(18);doc.setTextColor(240,136,62);
+  doc.text('RAPPORT HEBDOMADAIRE DE POINTAGE',14,20);
+  doc.setFontSize(10);doc.setTextColor(100);
+  doc.text(`Semaine du ${formatDate(debut)} au ${formatDate(fin)}`,14,28);
+  const totRet=rows.reduce((s,r)=>s+r.totalRetard,0);
+  const totAbs=rows.reduce((s,r)=>s+r.nbAbsent,0);
+  doc.text(`Employés: ${rows.length}  |  Total absences: ${totAbs} jour(s)  |  Cumul retards: ${totRet} min`,14,36);
+  doc.autoTable({
+    startY:43,
+    head:[['Nom','Poste',...jourLabels,'Retard total','Absences']],
+    body:rows.map(r=>{
+      const cells=dates.map(d=>{
+        const j=r.jours[d];
+        if(!j) return '—';
+        if(j.type==='absent') return 'ABS';
+        return j.retard>0?'+'+j.retard+"'":(j.retard<0?j.retard+"'":'✓');
+      });
+      return [r.nom,r.poste,...cells,r.totalRetard+' min',r.nbAbsent+' j'];
+    }),
+    styles:{fontSize:8.5,font:'helvetica'},
+    headStyles:{fillColor:[240,136,62],textColor:[0,0,0],fontStyle:'bold'},
+    alternateRowStyles:{fillColor:[245,245,245]},
+    didParseCell:(d)=>{
+      if(d.section==='body'){
+        const last=dates.length+2; const last2=dates.length+3;
+        if(d.column.index===last){d.cell.styles.fontStyle='bold';d.cell.styles.textColor=parseInt(d.cell.raw)>0?[200,50,50]:[30,150,60];}
+        if(d.column.index===last2){d.cell.styles.fontStyle='bold';d.cell.styles.textColor=parseInt(d.cell.raw)>0?[168,85,247]:[100,100,100];}
+        if(d.column.index>1&&d.column.index<last&&typeof d.cell.raw==='string'){
+          if(d.cell.raw==='ABS') d.cell.styles.textColor=[168,85,247];
+          else if(d.cell.raw.startsWith('+')) d.cell.styles.textColor=[200,50,50];
+          else if(d.cell.raw==='✓') d.cell.styles.textColor=[30,150,60];
+        }
+      }
+    }
+  });
+  doc.setFontSize(7);doc.setTextColor(150);
+  doc.text('Généré le '+new Date().toLocaleString('fr-FR'),14,doc.internal.pageSize.height-8);
+  doc.save('rapport_hebdomadaire_'+debut+'_'+fin+'.pdf');
+  showToast('PDF exporté !');
+}
+
+function formatDate(d){const[y,m,j]=d.split('-');return`${j}/${m}/${y}`;}
+
+// INIT
+renderPersonnel();
+initPointage();
+document.getElementById('rj-date').value=today();
+initSemaine();
+</script>
+</body>
+</html>
